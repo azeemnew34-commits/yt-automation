@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Automation — Try Now</title>
+<style>
+  :root { --accent:#0ea5e9; --bg:#0b1220; --card:#111c30; --line:#1e3a5f;
+          --text:#e2e8f0; --muted:#94a3b8; --ok:#22c55e; --err:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; background:var(--bg);
+         color:var(--text); line-height:1.55; }
+  .wrap { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { color:var(--accent); margin:8px 0 4px; font-size:30px; }
+  .sub { color:var(--muted); margin-top:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px;
+          padding:20px; margin:20px 0; }
+  label { display:block; font-weight:bold; margin:14px 0 6px; }
+  label:first-child { margin-top:0; }
+  textarea, select { width:100%; padding:11px; border-radius:8px; font-size:15px;
+    border:1px solid #33507a; background:#0d1830; color:var(--text); }
+  button { background:var(--accent); color:#fff; border:none; padding:13px 30px;
+    font-size:17px; border-radius:8px; cursor:pointer; margin-top:18px; }
+  button:disabled { opacity:.55; cursor:default; }
+  .note { font-size:14px; color:var(--muted); }
+  #progressWrap { display:none; margin-top:20px; }
+  .barOuter { background:#1e293b; border-radius:8px; height:22px; overflow:hidden; }
+  #bar { width:0%; height:22px; background:var(--accent); transition:width .4s; }
+  #pct { font-weight:bold; color:var(--accent); margin-top:6px; }
+  #stages { list-style:none; padding-left:0; margin:12px 0 0; }
+  #stages li { padding:3px 0; }
+  #result { display:none; margin-top:18px; }
+  #result video { width:100%; border-radius:10px; background:#000; }
+  #errorBox { display:none; margin-top:18px; background:#3b1113; color:#fecaca;
+    border:1px solid var(--err); border-radius:8px; padding:12px; }
+  .dl { display:inline-block; margin-top:10px; background:var(--ok); color:#fff;
+    padding:11px 22px; border-radius:8px; text-decoration:none; font-size:16px; }
+  .soon { color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>YT Automation — Try Now</h1>
+  <p class="sub">Paste an idea, pick a style, and watch your own video being
+     generated right here — script, voice, images and render, all real.</p>
+
+  <div class="card">
+    <label for="idea">1) Paste your idea</label>
+    <textarea id="idea" rows="3" placeholder="Example: 5 free AI tools every beginner should try first"></textarea>
+
+    <label for="style">2) Choose your style</label>
+    <select id="style">
+      <option>Dark Cinematic Mascot</option>
+      <option>Flat 2D Illustration</option>
+      <option>3D Cartoon</option>
+      <option>Stick Figure</option>
+      <option>Anime</option>
+      <option>Realistic</option>
+    </select>
+
+    <label for="ratio">3) Aspect ratio</label>
+    <select id="ratio">
+      <option value="16:9">16:9 — YouTube video</option>
+      <option value="9:16">9:16 — Shorts and Reels</option>
+      <option value="1:1">1:1 — Square</option>
+    </select>
+
+    <button id="tryBtn" onclick="startJob()">▶ Try Now</button>
+    <p class="note">Try Now makes a free 30-second demo video.</p>
+
+    <div id="progressWrap">
+      <div class="barOuter"><div id="bar"></div></div>
+      <div id="pct">0%</div>
+      <ul id="stages"></ul>
+    </div>
+
+    <div id="errorBox"></div>
+
+    <div id="result">
+      <h3 id="videoTitle" style="margin-bottom:8px"></h3>
+      <video id="player" controls playsinline></video>
+      <br><a id="download" class="dl" href="#" download>⬇ Download video</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Want one video every day, automatically?</h2>
+    <p>With the full YT Automation setup, you connect your own Gemini key,
+       Kaggle account and YouTube channel once — then paste up to 30 ideas and
+       a finished video is published on your channel every day, on its own.</p>
+    <a href="#" onclick="return false" style="background:#334155;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;display:inline-block">Start one-time setup</a>
+    <p class="soon">Full setup opening soon.</p>
+  </div>
+</div>
+
+<script>
+var STAGE_NAMES = [
+  "Writing your script with Gemini",
+  "Creating the voiceover",
+  "Generating the scene images",
+  "Rendering the video",
+  "Preparing your video"
+];
+var pollTimer = null;
+
+function renderStages(activeIdx, state) {
+  var html = "";
+  for (var i = 0; i < STAGE_NAMES.length; i++) {
+    var icon = "⚪";
+    if (state === "complete" || i < activeIdx) icon = "✅";
+    else if (i === activeIdx) icon = (state === "error") ? "⚪" : "🔄";
+    html += "<li>" + icon + " " + STAGE_NAMES[i] + "</li>";
+  }
+  document.getElementById("stages").innerHTML = html;
+}
+
+function startJob() {
+  var idea = document.getElementById("idea").value.trim();
+  if (!idea) { alert("Please paste an idea first"); return; }
+  var btn = document.getElementById("tryBtn");
+  btn.disabled = true; btn.textContent = "Generating…";
+  document.getElementById("errorBox").style.display = "none";
+  document.getElementById("result").style.display = "none";
+  document.getElementById("progressWrap").style.display = "block";
+  document.getElementById("bar").style.width = "0%";
+  document.getElementById("pct").textContent = "0%";
+  renderStages(0, "running");
+
+  fetch("/api/generate", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      idea: idea,
+      style: document.getElementById("style").value,
+      ratio: document.getElementById("ratio").value
+    })
+  }).then(function(r) {
+    if (!r.ok) return r.json().then(function(d){ throw new Error(d.detail || "Request failed"); });
+    return r.json();
+  }).then(function(data) {
+    poll(data.job_id);
+  }).catch(function(err) {
+    showError(err.message);
+    resetButton();
+  });
+}
+
+function poll(jobId) {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(function() {
+    fetch("/api/status/" + jobId).then(function(r) { return r.json(); })
+    .then(function(s) {
+      document.getElementById("bar").style.width = s.percent + "%";
+      document.getElementById("pct").textContent = s.percent + "% — " + s.stage_name;
+      renderStages(s.stage_index, s.state);
+      if (s.state === "complete") {
+        clearInterval(pollTimer);
+        document.getElementById("videoTitle").textContent = s.title || "Your video is ready";
+        var src = "/api/video/" + jobId;
+        document.getElementById("player").src = src;
+        document.getElementById("download").href = src;
+        document.getElementById("result").style.display = "block";
+        resetButton();
+      } else if (s.state === "error") {
+        clearInterval(pollTimer);
+        showError(s.error || "Something went wrong.");
+        resetButton();
+      }
+    }).catch(function() { /* keep polling through brief hiccups */ });
+  }, 1000);
+}
+
+function showError(msg) {
+  var box = document.getElementById("errorBox");
+  box.textContent = "⚠ " + msg;
+  box.style.display = "block";
+}
+
+function resetButton() {
+  var btn = document.getElementById("tryBtn");
+  btn.disabled = false; btn.textContent = "▶ Try Now";
+}
+</script>
+</body>
+</html>
